@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+env/
+
+# Datos RAW (no subir CSVs originales)
+data/raw/*.csv
+data/raw/*.xlsx
+
+# Logs
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Reports generados
+reports/*.png
+reports/*.html
