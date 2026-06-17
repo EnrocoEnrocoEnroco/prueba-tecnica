@@ -1,3 +1,4 @@
-pandas==2.2.2
-sqlalchemy==2.0.30
-pyodbc==5.1.0
+pandas
+sqlalchemy
+pyodbc
+matplotlib

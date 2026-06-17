@@ -1,9 +1,3 @@
-"""
-src/ingesta.py — Criterio 1: Ingesta de datos CSV → capa RAW (10 pts)
-Decisión: carga directa con pandas.to_sql(if_exists='replace') para idempotencia.
-Los CSVs se leen tal cual —sin transformar— para preservar la capa RAW auténtica.
-"""
-
 import pandas as pd
 import logging
 from src.db import get_engine, ensure_schemas

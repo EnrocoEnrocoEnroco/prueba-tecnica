@@ -1,7 +1,7 @@
 /*
 =============================================================
 examen.sql — Criterio 5: Examen SQL (10 pts)
-Trabaja sobre las tablas ANALYTICS (FACT + DIM)
+Trabaja sobre las tablas ANALYTICS (FACT_VENTAS + DIM_CLIENTE + DIM_PRODUCTO)
 =============================================================
 */
 
@@ -9,34 +9,32 @@ USE lakehouse_db;
 GO
 
 -- ============================================================
--- P1. Top 3 clientes con más pedidos en el último trimestre
+-- P1. Top 3 clientes con mas pedidos en el ultimo trimestre disponible
 -- ============================================================
--- Lógica: identificar el trimestre más reciente en los datos,
--- filtrar órdenes de ese período, agrupar y ordenar.
 
 WITH ultimo_trimestre AS (
-    -- Determina dinámicamente el último trimestre disponible
     SELECT
-        YEAR(MAX(ultimo_pedido))                     AS anio,
-        DATEPART(QUARTER, MAX(ultimo_pedido))        AS trimestre
-    FROM ANALYTICS.FACT_CLIENTE
-    WHERE ultimo_pedido IS NOT NULL
+        YEAR(MAX(order_date))               AS anio,
+        DATEPART(QUARTER, MAX(order_date))  AS trimestre
+    FROM ANALYTICS.FACT_VENTAS
+    WHERE order_date IS NOT NULL
 ),
 pedidos_trimestre AS (
     SELECT
-        o.customer_id,
-        COUNT(o.order_id)                            AS cantidad_pedidos
-    FROM STAGE.orders o
+        f.customer_id,
+        COUNT(f.order_id) AS cantidad_pedidos
+    FROM ANALYTICS.FACT_VENTAS f
     CROSS JOIN ultimo_trimestre ut
     WHERE
-        YEAR(o.order_date)              = ut.anio
-        AND DATEPART(QUARTER, o.order_date) = ut.trimestre
-        AND o.order_date IS NOT NULL
-    GROUP BY o.customer_id
+        f.customer_id IS NOT NULL
+        AND f.order_date IS NOT NULL
+        AND YEAR(f.order_date) = ut.anio
+        AND DATEPART(QUARTER, f.order_date) = ut.trimestre
+    GROUP BY f.customer_id
 )
 SELECT TOP 3
     pt.customer_id,
-    dc.nombre_completo,
+    CONCAT(dc.first_name, ' ', dc.last_name) AS nombre_completo,
     pt.cantidad_pedidos
 FROM pedidos_trimestre pt
 JOIN ANALYTICS.DIM_CLIENTE dc ON pt.customer_id = dc.customer_id
@@ -44,54 +42,49 @@ ORDER BY pt.cantidad_pedidos DESC;
 GO
 
 -- ============================================================
--- P2. Revenue mensual por categoría de producto
+-- P2. Revenue mensual por categoria de producto
 -- ============================================================
--- Columnas: año, mes, categoria, revenue_total — ordenado DESC
 
 SELECT
-    YEAR(o.order_date)          AS anio,
-    MONTH(o.order_date)         AS mes,
-    dp.categoria,
-    SUM(o.total_amount_usd)     AS revenue_total
-FROM STAGE.orders o
-JOIN ANALYTICS.DIM_PRODUCTO dp ON o.product_id = dp.product_id
+    YEAR(f.order_date)        AS anio,
+    MONTH(f.order_date)       AS mes,
+    dp.category                AS categoria,
+    SUM(f.total_amount_usd)   AS revenue_total
+FROM ANALYTICS.FACT_VENTAS f
+JOIN ANALYTICS.DIM_PRODUCTO dp ON f.product_id = dp.product_id
 WHERE
-    o.order_date        IS NOT NULL
-    AND o.total_amount_usd IS NOT NULL
+    f.order_date IS NOT NULL
+    AND f.total_amount_usd IS NOT NULL
 GROUP BY
-    YEAR(o.order_date),
-    MONTH(o.order_date),
-    dp.categoria
+    YEAR(f.order_date),
+    MONTH(f.order_date),
+    dp.category
 ORDER BY revenue_total DESC;
 GO
 
 -- ============================================================
--- P3. Pedidos con total_amount_usd > 2 desviaciones estándar
---     (Z-score calculado en SQL)
+-- P3. Pedidos con total_amount_usd > 2 desviaciones estandar (Z-score)
 -- ============================================================
--- Fórmula Z-score: z = (x − µ) / σ
--- Decisión: usar STDEV() y AVG() sobre toda la tabla de órdenes.
--- Se filtran solo pedidos con z_score > 2 (outliers positivos).
 
 WITH estadisticas AS (
     SELECT
-        AVG(total_amount_usd)   AS media,
-        STDEV(total_amount_usd) AS desviacion
-    FROM STAGE.orders
+        AVG(total_amount_usd)    AS media,
+        STDEV(total_amount_usd)  AS desviacion
+    FROM ANALYTICS.FACT_VENTAS
     WHERE total_amount_usd IS NOT NULL
 ),
 orders_zscore AS (
     SELECT
-        o.order_id,
-        o.customer_id,
-        o.total_amount_usd,
+        f.order_id,
+        f.customer_id,
+        f.total_amount_usd,
         ROUND(
-            (o.total_amount_usd - e.media) / NULLIF(e.desviacion, 0),
+            (f.total_amount_usd - e.media) / NULLIF(e.desviacion, 0),
             4
-        )                       AS z_score
-    FROM STAGE.orders o
+        ) AS z_score
+    FROM ANALYTICS.FACT_VENTAS f
     CROSS JOIN estadisticas e
-    WHERE o.total_amount_usd IS NOT NULL
+    WHERE f.total_amount_usd IS NOT NULL
 )
 SELECT
     order_id,
@@ -99,6 +92,6 @@ SELECT
     total_amount_usd,
     z_score
 FROM orders_zscore
-WHERE ABS(z_score) > 2          -- pedidos que superan ±2σ
+WHERE ABS(z_score) > 2
 ORDER BY z_score DESC;
 GO

@@ -1,13 +1,9 @@
-"""
-src/db.py — Conexión a SQL Server con SQLAlchemy + pyodbc
-Ajusta SERVER y DATABASE según tu entorno local.
-"""
 
 from sqlalchemy import create_engine, text
 import urllib
 
 # ── CONFIGURACIÓN ─────────────────────────────────────────────────
-SERVER   = "localhost"          # o "localhost\\SQLEXPRESS"
+SERVER   = "localhost"          
 DATABASE = "lakehouse_db"
 DRIVER   = "ODBC Driver 18 for SQL Server"   
 
